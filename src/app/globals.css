@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest-green: #1F5130;
+  --color-leaf-green: #4C9A2A;
+  --color-sun-yellow: #F4B400;
+  --color-earth-brown: #5B3A29;
+  --color-charcoal: #0A0A0A;
+  --color-charcoal-800: #121212;
+  --color-charcoal-700: #1a1a1a;
+  --color-charcoal-600: #222222;
+  --color-cream: #F8F4E9;
+  --font-sans: "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-display: "Cinzel Decorative", Georgia, serif;
+}
+
+html, body {
+  background-color: #0A0A0A;
+  color: #F8F4E9;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-bg {
+  background: radial-gradient(circle at top right, rgba(31, 81, 48, 0.2), transparent 45%),
+              linear-gradient(180deg, #0A0A0A 0%, #0d160f 100%);
+}
+
+.glass-card {
+  background-color: rgba(26, 26, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.25rem;
+  background-color: #F4B400;
+  color: #0A0A0A;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  transition: transform 0.15s, background-color 0.15s;
+  cursor: pointer;
+}
+.btn-primary:hover { background-color: #facc15; }
+.btn-primary:active { transform: scale(0.97); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.25rem;
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #F8F4E9;
+  font-weight: 600;
+  border-radius: 0.875rem;
+  transition: background-color 0.15s;
+  cursor: pointer;
+}
+.btn-secondary:hover { background-color: rgba(255, 255, 255, 0.12); }
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.1rem;
+  background-color: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-weight: 600;
+  border-radius: 0.875rem;
+  cursor: pointer;
+}
+
+.input-field {
+  width: 100%;
+  min-height: 44px;
+  background-color: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  color: #F8F4E9;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.input-field:focus {
+  border-color: #F4B400;
+  box-shadow: 0 0 0 2px rgba(244, 180, 0, 0.2);
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
