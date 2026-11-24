@@ -19,28 +19,35 @@ import {
   ExternalLink,
   LogOut,
   Loader2,
+  Compass,
+  BarChart3,
+  CalendarDays,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { SITE_URL } from "@/lib/api";
 
 const MOBILE_TABS = [
   { label: "Home", href: "/", icon: LayoutDashboard },
+  { label: "Calendar", href: "/calendar", icon: CalendarDays },
   { label: "Bookings", href: "/bookings", icon: Calendar },
   { label: "Content", href: "/content", icon: LayoutTemplate },
-  { label: "Gallery", href: "/media", icon: ImageIcon },
   { label: "More", href: "/more", icon: MoreHorizontal },
 ];
 
 const DESKTOP_NAV = [
   { label: "Home", href: "/", icon: LayoutDashboard },
-  { label: "Bookings", href: "/bookings", icon: Calendar },
-  { label: "Landing Content", href: "/content", icon: LayoutTemplate },
+  { label: "Booking Calendar", href: "/calendar", icon: CalendarDays },
+  { label: "Bookings & Paid", href: "/bookings", icon: Calendar },
+  { label: "Reports", href: "/reports", icon: BarChart3 },
+  { label: "Activities", href: "/activities", icon: Compass },
   { label: "Packages", href: "/packages", icon: Package },
+  { label: "Landing Content", href: "/content", icon: LayoutTemplate },
   { label: "Gallery / Media", href: "/media", icon: ImageIcon },
   { label: "Events & Promos", href: "/events", icon: Sparkles },
   { label: "Reviews", href: "/reviews", icon: Star },
   { label: "FAQs", href: "/faqs", icon: HelpCircle },
   { label: "Blog Posts", href: "/posts", icon: FileText },
+  { label: "Customers", href: "/customers", icon: Users },
   { label: "Site Settings", href: "/settings", icon: Settings, adminOnly: true },
   { label: "Staff Users", href: "/users", icon: Users, adminOnly: true },
 ];

@@ -154,15 +154,58 @@ export interface MediaItem {
   created_at: string;
 }
 
+export interface ActivityItem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  images: ImageRef[];
+  duration_minutes: number;
+  difficulty: string;
+  price_local: number;
+  price_foreign: number;
+  is_active: boolean;
+  order: number;
+}
+
+export interface BlockedSlotItem {
+  id: string;
+  date: string;
+  slot: string;
+  reason: string;
+  created_by: string;
+}
+
+export interface AdminCustomerItem {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  country: string;
+  is_local: boolean;
+  bookings_count: number;
+  total_spent: number;
+  created_at: string;
+}
+
+export interface AdminCalendarResponse {
+  month: string;
+  days_in_month: number;
+  bookings_by_date: Record<string, AdminBooking[]>;
+  blocked_by_date: Record<string, { id: string; slot: string; reason: string }[]>;
+}
+
 export interface AdminBooking {
   id: string;
   reference: string;
   package_id: string;
   package_title: string;
+  activities?: { activity_id: string; name: string; quantity: number; subtotal: number; currency: string }[];
   date: string;
   slot: string;
   guests: { adults?: number; children?: number; audience?: string };
   contact: { name?: string; email?: string; phone?: string };
+  notes?: string;
   price_snapshot: {
     lines?: { label: string; amount: number }[];
     subtotal?: number;
@@ -173,6 +216,11 @@ export interface AdminBooking {
   status: string;
   email_verified: boolean;
   payment_status: string;
+  payment_method?: string;
+  paid_amount?: number;
+  paid_at?: string | null;
+  paid_by?: string;
+  payment_notes?: string;
   created_at: string;
 }
 
@@ -196,11 +244,19 @@ export interface SiteSettings {
 }
 
 export interface ReportSummary {
+  month?: string;
+  month_confirmed_bookings?: number;
+  month_pending_bookings?: number;
+  month_paid_bookings?: number;
+  month_unpaid_confirmed?: number;
+  month_paid_revenue?: number;
   total_bookings: number;
   pending_bookings: number;
   confirmed_bookings: number;
+  paid_bookings?: number;
   bookings_today: number;
   total_revenue: number;
+  paid_revenue_total?: number;
   currency: string;
   new_customers_30d: number;
   bookings_by_status: Record<string, number>;
@@ -312,8 +368,23 @@ export const adminApi = {
         page_size: number;
       }>(`/admin/bookings${qs ? `?${qs}` : ""}`);
     },
+    calendar: (month: string) =>
+      apiFetch<AdminCalendarResponse>(`/admin/bookings/calendar?month=${month}`),
     confirm: (id: string) =>
       apiFetch<AdminBooking>(`/admin/bookings/${id}/confirm`, { method: "POST" }),
+    markPaid: (
+      id: string,
+      data: {
+        payment_method: string;
+        paid_amount?: number;
+        payment_notes?: string;
+        mark_completed?: boolean;
+      }
+    ) =>
+      apiFetch<AdminBooking>(`/admin/bookings/${id}/mark-paid`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
     reject: (id: string, reason: string) =>
       apiFetch<AdminBooking>(`/admin/bookings/${id}/reject`, {
         method: "POST",
@@ -420,8 +491,42 @@ export const adminApi = {
         body: JSON.stringify(data),
       }),
   },
+  activities: {
+    list: () => apiFetch<ActivityItem[]>("/admin/activities"),
+    create: (data: Partial<ActivityItem>) =>
+      apiFetch<ActivityItem>("/admin/activities", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    update: (id: string, data: Partial<ActivityItem>) =>
+      apiFetch<ActivityItem>(`/admin/activities/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    delete: (id: string) =>
+      apiFetch<void>(`/admin/activities/${id}`, { method: "DELETE" }),
+  },
+  availability: {
+    listBlocked: () => apiFetch<BlockedSlotItem[]>("/admin/availability/blocked"),
+    block: (data: { date: string; slot: string; reason: string }) =>
+      apiFetch<BlockedSlotItem>("/admin/availability/blocked", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    unblock: (id: string) =>
+      apiFetch<void>(`/admin/availability/blocked/${id}`, { method: "DELETE" }),
+  },
+  customers: {
+    list: (q?: string) =>
+      apiFetch<AdminCustomerItem[]>(
+        `/admin/customers${q ? `?q=${encodeURIComponent(q)}` : ""}`
+      ),
+  },
   reports: {
-    summary: () => apiFetch<ReportSummary>("/admin/reports/summary"),
+    summary: (month?: string) =>
+      apiFetch<ReportSummary>(
+        `/admin/reports/summary${month ? `?month=${month}` : ""}`
+      ),
   },
   users: {
     list: () => apiFetch<AdminUser[]>("/admin/users"),

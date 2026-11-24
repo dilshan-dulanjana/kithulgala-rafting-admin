@@ -14,6 +14,9 @@ import {
   Smartphone,
   LogOut,
   ChevronRight,
+  Compass,
+  BarChart3,
+  Image as ImageIcon,
 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -36,7 +39,11 @@ export default function MorePage() {
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
 
   const LINKS = [
+    { label: "Monthly Reports", href: "/reports", icon: BarChart3 },
+    { label: "Activities (Multi-Select)", href: "/activities", icon: Compass },
     { label: "Rafting Packages", href: "/packages", icon: Package },
+    { label: "Gallery & Media", href: "/media", icon: ImageIcon },
+    { label: "Customers", href: "/customers", icon: Users },
     { label: "Events & Promo Codes", href: "/events", icon: Sparkles },
     { label: "Guest Reviews", href: "/reviews", icon: Star },
     { label: "FAQs", href: "/faqs", icon: HelpCircle },
