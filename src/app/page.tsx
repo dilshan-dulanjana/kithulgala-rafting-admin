@@ -1,251 +1,113 @@
 "use client";
-import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import AppShell from "@/components/AppShell";
-import { adminApi, type ReportSummary, type AdminBooking } from "@/lib/api";
-import {
-  Calendar,
-  CheckCircle,
-  Clock,
-  TrendingUp,
-  RefreshCw,
-  LayoutTemplate,
-  Package,
-  Image as ImageIcon,
-  Phone,
-  XCircle,
-  Loader2,
-} from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import toast from "react-hot-toast";
+import { useState } from "react";
+import { BookingRow, BookingSheet } from "@/components/Bookings";
+import { Loaded, Title } from "@/components/ui";
+import { money, monthName, shiftMonth, today } from "@/lib/format";
+import { useLoad } from "@/lib/session";
+import type { Booking, Report } from "@/lib/types";
 
-export default function DashboardHomePage() {
-  const [summary, setSummary] = useState<ReportSummary | null>(null);
-  const [pending, setPending] = useState<AdminBooking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [rep, pend] = await Promise.all([
-        adminApi.reports.summary(),
-        adminApi.bookings.list({ status: "PENDING_APPROVAL", page_size: "5" }),
-      ]);
-      setSummary(rep);
-      setPending(pend.items);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Could not load dashboard");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const handleConfirm = async (id: string) => {
-    setBusyId(id);
-    try {
-      await adminApi.bookings.confirm(id);
-      toast.success("Booking confirmed!");
-      await load();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Action failed");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleReject = async (id: string) => {
-    const reason = window.prompt("Reason for rejecting this booking (optional):") ?? "";
-    setBusyId(id);
-    try {
-      await adminApi.bookings.reject(id, reason);
-      toast.success("Booking rejected");
-      await load();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Action failed");
-    } finally {
-      setBusyId(null);
-    }
-  };
+export default function TodayPage() {
+  const thisMonth = today().slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const [open, setOpen] = useState<Booking | null>(null);
+  const report = useLoad<Report>(`/admin/reports/summary?month=${month}`);
+  const r = report.data;
+  const top = Math.max(1, ...(r?.revenue_by_month.map((m) => m.amount) ?? []));
 
   return (
-    <AppShell>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-cream">Dashboard</h1>
-            <p className="text-cream/55 text-xs md:text-sm">
-              Quick overview of your bookings & landing page
-            </p>
-          </div>
-          <button onClick={load} className="btn-secondary text-xs px-3.5">
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
-
-        {/* Quick Actions for Mobile */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <Link
-            href="/content"
-            className="glass-card p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-sun-yellow/40 transition-colors"
-          >
-            <LayoutTemplate className="w-5 h-5 text-sun-yellow" />
-            <span className="text-xs font-semibold text-cream">Edit Landing</span>
-          </Link>
-          <Link
-            href="/packages"
-            className="glass-card p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-sun-yellow/40 transition-colors"
-          >
-            <Package className="w-5 h-5 text-leaf-green" />
-            <span className="text-xs font-semibold text-cream">Packages</span>
-          </Link>
-          <Link
-            href="/media"
-            className="glass-card p-3.5 flex flex-col items-center text-center gap-1.5 hover:border-sun-yellow/40 transition-colors"
-          >
-            <ImageIcon className="w-5 h-5 text-sun-yellow" />
-            <span className="text-xs font-semibold text-cream">Add Photos</span>
-          </Link>
-        </div>
-
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            {
-              label: "Pending Approval",
-              value: summary?.pending_bookings ?? 0,
-              icon: Clock,
-              accent: "text-sun-yellow",
-            },
-            {
-              label: "Today's Trips",
-              value: summary?.bookings_today ?? 0,
-              icon: Calendar,
-              accent: "text-leaf-green",
-            },
-            {
-              label: "Confirmed Total",
-              value: summary?.confirmed_bookings ?? 0,
-              icon: CheckCircle,
-              accent: "text-leaf-green",
-            },
-            {
-              label: "Revenue (LKR)",
-              value: summary
-                ? `${Math.round(summary.total_revenue / 100).toLocaleString()}`
-                : "0",
-              icon: TrendingUp,
-              accent: "text-sun-yellow",
-            },
-          ].map(({ label, value, icon: Icon, accent }) => (
-            <div key={label} className="glass-card p-4 space-y-1.5">
-              <Icon className={`w-5 h-5 ${accent}`} />
-              <div className="font-display text-xl md:text-2xl font-bold text-cream">
-                {loading ? "—" : value}
-              </div>
-              <div className="text-xs text-cream/50">{label}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Pending Approvals – One-tap actions */}
-        <section className="glass-card p-4 md:p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-cream">Needs Your Approval</h2>
-            <Link href="/bookings" className="text-xs text-sun-yellow font-semibold">
-              All Bookings →
+    <>
+      <Title>Today</Title>
+      <Loaded {...report} />
+      {r && (
+        <div className="space-y-10">
+          <div className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr]">
+            <Link href="/bookings" className={`p-5 ${r.pending_bookings ? "bg-helmet" : "bg-foam"}`}>
+              <strong className="font-display text-5xl leading-none">{r.pending_bookings}</strong>
+              <span className="block font-bold">{r.pending_bookings === 1 ? "request needs" : "requests need"} confirming</span>
             </Link>
-          </div>
-          {loading ? (
-            <div className="py-8 flex justify-center">
-              <Loader2 className="w-6 h-6 text-sun-yellow animate-spin" />
-            </div>
-          ) : pending.length === 0 ? (
-            <p className="text-sm text-cream/45 py-4 text-center">
-              All caught up! No bookings waiting for approval.
+            <p className="panel">
+              <strong className="font-display text-4xl leading-none">{r.bookings_today}</strong>
+              <span className="block">trips today</span>
             </p>
-          ) : (
-            <div className="space-y-3">
-              {pending.map((b) => (
-                <div
-                  key={b.id}
-                  className="bg-charcoal border border-white/10 rounded-xl p-3.5 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-semibold text-cream text-sm">
-                        {b.contact.name || "Guest"}
-                      </div>
-                      <div className="text-xs text-cream/55">
-                        {b.package_title || "Rafting"} · {b.date} at {b.slot}
-                      </div>
-                      <div className="text-xs text-sun-yellow font-mono mt-0.5">{b.reference}</div>
-                    </div>
-                    {b.contact.phone && (
-                      <a
-                        href={`tel:${b.contact.phone}`}
-                        className="p-2 rounded-lg bg-leaf-green/15 text-leaf-green"
-                        aria-label="Call guest"
-                      >
-                        <Phone className="w-4 h-4" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      disabled={busyId === b.id}
-                      onClick={() => handleConfirm(b.id)}
-                      className="btn-primary text-xs py-2"
-                    >
-                      <CheckCircle className="w-4 h-4" /> Confirm
-                    </button>
-                    <button
-                      disabled={busyId === b.id}
-                      onClick={() => handleReject(b.id)}
-                      className="btn-danger text-xs py-2"
-                    >
-                      <XCircle className="w-4 h-4" /> Reject
-                    </button>
-                  </div>
-                </div>
+            <p className="panel">
+              <strong className="font-display text-4xl leading-none">{r.new_customers_30d}</strong>
+              <span className="block">new customers in 30 days</span>
+            </p>
+          </div>
+          <section>
+            <h2 className="mb-3">Next trips</h2>
+            {r.upcoming.length === 0 && <p>No confirmed trips yet.</p>}
+            <ul className="space-y-2">
+              {r.upcoming.map((b) => (
+                <li key={b.id}>
+                  <BookingRow booking={b} onOpen={() => setOpen(b)} />
+                </li>
               ))}
+            </ul>
+          </section>
+          <section>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2>Money received</h2>
+              <select aria-label="Month" className="field w-auto" value={month} onChange={(e) => setMonth(e.target.value)}>
+                {Array.from({ length: 12 }, (_, i) => shiftMonth(thisMonth, -i)).map((m) => (
+                  <option key={m} value={m}>
+                    {monthName(m)}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
-        </section>
-
-        {/* Revenue Chart */}
-        {summary && summary.revenue_by_month.length > 0 && (
-          <section className="glass-card p-4 md:p-5">
-            <h2 className="font-bold text-cream mb-4">Revenue (Last 6 Months)</h2>
-            <div className="h-48">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={summary.revenue_by_month}>
-                  <XAxis dataKey="month" tick={{ fill: "#aaa", fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: "#aaa", fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: "#121212",
-                      border: "1px solid rgba(255,255,255,0.12)",
-                      borderRadius: "10px",
-                      color: "#F8F4E9",
-                    }}
-                    formatter={(v: unknown) => [
-                      `LKR ${Math.round(Number(v || 0) / 100).toLocaleString()}`,
-                      "Revenue",
-                    ]}
-                  />
-                  <Bar dataKey="amount" fill="#F4B400" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="panel">
+              <p className="font-display text-5xl font-extrabold">{money(r.month_paid_revenue, "LKR")}</p>
+              <p className="text-moss">
+                {Object.entries(r.month_paid_by_currency)
+                  .filter(([, a]) => a > 0)
+                  .map(([c, a]) => money(a, c))
+                  .join(" and ") || "Nothing recorded"}
+                {r.month_paid_by_currency.USD ? `, at Rs ${r.usd_rate} to the dollar` : ""}
+              </p>
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {(
+                  [
+                    ["Confirmed", r.month_confirmed_bookings],
+                    ["Paid", r.month_paid_bookings],
+                    ["Still to pay", r.month_unpaid_confirmed],
+                    ["Need confirming", r.month_pending_bookings],
+                  ] as const
+                ).map(([label, n]) => (
+                  <div key={label} className="flex flex-col-reverse">
+                    <dt className="text-sm text-moss">{label}</dt>
+                    <dd className="text-2xl font-bold">{n}</dd>
+                  </div>
+                ))}
+              </dl>
+              {r.revenue_by_month.length > 1 && (
+                <ol className="mt-6 space-y-1.5" aria-label="Money received by month">
+                  {r.revenue_by_month.map((m) => (
+                    <li key={m.month} className="grid grid-cols-[3rem_1fr_auto] items-center gap-3">
+                      <span>{monthName(m.month, "short")}</span>
+                      <span className="h-5 bg-mist">
+                        <span className="block h-full bg-river" style={{ width: `${(m.amount / top) * 100}%` }} />
+                      </span>
+                      <span className="text-right tabular-nums">{money(Math.round(m.amount / 100) * 100, "LKR")}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           </section>
-        )}
-      </div>
-    </AppShell>
+        </div>
+      )}
+      {open && (
+        <BookingSheet
+          booking={open}
+          onClose={() => setOpen(null)}
+          onChange={(b) => {
+            setOpen(b);
+            report.reload();
+          }}
+        />
+      )}
+    </>
   );
 }

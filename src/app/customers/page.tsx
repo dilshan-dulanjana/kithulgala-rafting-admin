@@ -1,85 +1,55 @@
 "use client";
-import React, { useEffect, useState, useCallback } from "react";
-import AppShell from "@/components/AppShell";
-import { adminApi, type AdminCustomerItem } from "@/lib/api";
-import { Search, MessageCircle, Phone, Loader2 } from "lucide-react";
-import toast from "react-hot-toast";
+import { useEffect, useState } from "react";
+import { Loaded, Title } from "@/components/ui";
+import { moment, whatsapp } from "@/lib/format";
+import { useLoad } from "@/lib/session";
+
+interface Customer {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  is_local: boolean;
+  country: string;
+  bookings_count: number;
+  created_at: string;
+}
 
 export default function CustomersPage() {
-  const [items, setItems] = useState<AdminCustomerItem[]>([]);
+  const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setItems(await adminApi.customers.list(q));
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to load customers");
-    } finally {
-      setLoading(false);
-    }
-  }, [q]);
-
   useEffect(() => {
-    load();
-  }, [load]);
-
+    const timer = setTimeout(() => setQ(text), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const list = useLoad<Customer[]>(`/admin/customers?q=${encodeURIComponent(q)}`);
   return (
-    <AppShell>
-      <div className="space-y-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-cream">Customers</h1>
-          <p className="text-cream/55 text-xs">Registered accounts, booking counts, and total paid</p>
-        </div>
-
-        <div className="relative">
-          <Search className="w-4 h-4 text-cream/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email, phone..."
-            className="input-field pl-10 text-sm"
-          />
-        </div>
-
-        {loading ? (
-          <div className="py-16 flex justify-center">
-            <Loader2 className="w-7 h-7 text-sun-yellow animate-spin" />
-          </div>
-        ) : items.length === 0 ? (
-          <div className="glass-card p-10 text-center text-cream/45 text-sm">
-            No registered customers yet.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {items.map((c) => {
-              const phone = c.phone.replace(/\D/g, "");
-              return (
-                <div key={c.id} className="glass-card p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-bold text-cream text-sm truncate">{c.name}</div>
-                    <div className="text-xs text-cream/55 truncate">{c.email} · {c.phone}</div>
-                    <div className="text-xs text-sun-yellow mt-0.5">
-                      {c.bookings_count} booking(s) · Paid: {Math.round(c.total_spent / 100).toLocaleString()}
-                    </div>
-                  </div>
-                  {phone && (
-                    <div className="flex gap-2 flex-shrink-0">
-                      <a href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer" className="btn-secondary p-2 min-h-0 text-leaf-green">
-                        <MessageCircle className="w-4 h-4" />
-                      </a>
-                      <a href={`tel:${c.phone}`} className="btn-secondary p-2 min-h-0">
-                        <Phone className="w-4 h-4" />
-                      </a>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </AppShell>
+    <>
+      <Title>Customers</Title>
+      <input type="search" aria-label="Search customers" placeholder="Name, email or phone" className="field mb-4" value={text} onChange={(e) => setText(e.target.value)} />
+      <Loaded {...list} />
+      {list.data?.length === 0 && <p className="text-lg">{q ? "Nobody matches." : "Nobody has signed up yet."}</p>}
+      <ul className="space-y-2">
+        {list.data?.map((c) => (
+          <li key={c.id} className="panel flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-bold">{c.name}</p>
+              <p className="text-sm break-all text-moss">
+                {c.email}, {c.phone}
+              </p>
+              <p className="text-sm text-moss">
+                {c.is_local ? "Sri Lanka" : c.country || "Visitor"}, {c.bookings_count} {c.bookings_count === 1 ? "booking" : "bookings"}, joined {moment(c.created_at)}
+              </p>
+            </div>
+            {c.phone && (
+              <a href={whatsapp(c.phone, `Hello ${c.name}, this is Kithulgala Rafting.`)} target="_blank" rel="noreferrer" className="btn btn-line">
+                WhatsApp
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+      {list.data?.length === 100 && <p className="mt-4 text-moss">Showing the newest 100. Search to find others.</p>}
+    </>
   );
 }
