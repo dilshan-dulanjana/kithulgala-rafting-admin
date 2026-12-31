@@ -1,9 +1,13 @@
 node_modules/
 .next/
 .env.local
-.env*.local
+.env*
+!.env.example
 out/
 dist/
 *.log
 .DS_Store
 *.tsbuildinfo
+/playwright-report/
+/test-results/
+next-env.d.ts

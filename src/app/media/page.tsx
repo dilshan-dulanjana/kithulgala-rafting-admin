@@ -1,139 +1,131 @@
 "use client";
-import React, { useEffect, useState, useCallback } from "react";
-import AppShell from "@/components/AppShell";
-import { adminApi, type MediaItem } from "@/lib/api";
-import { Upload, Link as LinkIcon, Trash2, Loader2 } from "lucide-react";
+/* eslint-disable @next/next/no-img-element */
+import { useState } from "react";
 import toast from "react-hot-toast";
+import { Editor } from "@/components/Editor";
+import { upload } from "@/components/ImageField";
+import { Loaded, Sheet, Title, useConfirm } from "@/components/ui";
+import { photoUrl } from "@/lib/config";
+import type { Values } from "@/lib/fields";
+import { api, message, useLoad } from "@/lib/session";
+import type { Media } from "@/lib/types";
 
-const FOLDERS = ["", "gallery", "packages", "hero", "blog", "general"];
+const FOLDERS: [string, string][] = [
+  ["gallery", "Website gallery"],
+  ["hero", "Top of the home page"],
+  ["packages", "Packages"],
+  ["activities", "Activities"],
+  ["events", "Offers"],
+  ["blog", "Stories"],
+  ["general", "Other"],
+];
 
-export default function MediaPage() {
-  const [items, setItems] = useState<MediaItem[]>([]);
-  const [folder, setFolder] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
+export default function PhotosPage() {
+  const confirm = useConfirm();
+  const [folder, setFolder] = useState("gallery");
+  const [progress, setProgress] = useState("");
+  const [editing, setEditing] = useState<Media | null>(null);
+  const list = useLoad<Media[]>(`/admin/media?folder=${folder}`);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setItems(await adminApi.media.list(folder || undefined));
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to load media");
-    } finally {
-      setLoading(false);
-    }
-  }, [folder]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files?.length) return;
-    setUploading(true);
-    try {
-      for (const f of Array.from(files)) {
-        await adminApi.media.uploadFile(f, folder || "gallery");
+  async function add(files: File[]) {
+    let done = 0;
+    // One at a time: a phone on mobile data copes better, and a failure names its file.
+    for (const file of files) {
+      setProgress(`Uploading ${done + 1} of ${files.length}…`);
+      try {
+        await upload(file, folder);
+        done++;
+      } catch (e) {
+        toast.error(`${file.name}: ${message(e)}`);
       }
-      toast.success("Uploaded!");
-      await load();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      e.target.value = "";
     }
-  };
-
-  const addByUrl = async () => {
-    const url = window.prompt("Paste public image URL:");
-    if (!url) return;
-    const alt = window.prompt("Short photo description (optional):") ?? "";
-    try {
-      await adminApi.media.addUrl(url.trim(), folder || "gallery", alt);
-      toast.success("Image added to gallery!");
-      await load();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Could not add URL");
-    }
-  };
-
-  const remove = async (id: string) => {
-    if (!window.confirm("Delete this photo?")) return;
-    try {
-      await adminApi.media.delete(id);
-      setItems((prev) => prev.filter((x) => x.id !== id));
-      toast.success("Photo deleted");
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Delete failed");
-    }
-  };
+    setProgress("");
+    if (done) toast.success(`${done} ${done === 1 ? "photo" : "photos"} added`);
+    list.reload();
+  }
 
   return (
-    <AppShell>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-cream">Gallery & Media</h1>
-            <p className="text-cream/55 text-xs">Upload photos directly from your phone camera or gallery</p>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={addByUrl} className="btn-secondary text-xs px-3">
-              <LinkIcon className="w-4 h-4" /> Add URL
+    <>
+      <Title
+        action={
+          <label className="btn btn-main cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-river">
+            {progress || "Upload photos"}
+            <input
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              disabled={!!progress}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = "";
+                void add(files);
+              }}
+            />
+          </label>
+        }
+      >
+        Photos
+      </Title>
+      <select aria-label="Folder" className="field mb-2 sm:max-w-xs" value={folder} onChange={(e) => setFolder(e.target.value)}>
+        {FOLDERS.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+      <p className="mb-4 text-sm text-moss">
+        {folder === "gallery" ? "These appear on the home page." : "Pick these when you edit a page."} JPG, PNG or WebP, up to 10 MB each.
+      </p>
+      <Loaded {...list} />
+      {list.data?.length === 0 && <p className="text-lg">No photos here yet.</p>}
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {list.data?.map((m) => (
+          <li key={m.id}>
+            <button type="button" className="block w-full bg-foam text-left" onClick={() => setEditing(m)} aria-label={`Edit photo: ${m.alt || "no description"}`}>
+              <img src={photoUrl(m.url)} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+              <span className={`block truncate p-2 text-sm ${m.alt ? "" : "font-bold text-vest"}`}>{m.alt || "Add a description"}</span>
             </button>
-            <label className="btn-primary text-xs px-3.5 cursor-pointer">
-              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              {uploading ? "Uploading..." : "Upload"}
-              <input type="file" accept="image/*" multiple onChange={onUpload} className="hidden" />
-            </label>
-          </div>
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {FOLDERS.map((f) => (
-            <button
-              key={f || "ALL"}
-              onClick={() => setFolder(f)}
-              className={`px-3.5 py-2 rounded-full text-xs font-semibold capitalize cursor-pointer ${
-                folder === f
-                  ? "bg-sun-yellow text-charcoal"
-                  : "bg-white/5 text-cream/65 border border-white/10"
-              }`}
-            >
-              {f || "All"}
-            </button>
-          ))}
-        </div>
-
-        {loading ? (
-          <div className="py-16 flex justify-center">
-            <Loader2 className="w-7 h-7 text-sun-yellow animate-spin" />
-          </div>
-        ) : items.length === 0 ? (
-          <div className="glass-card p-10 text-center text-cream/45 text-sm">
-            No photos yet. Tap Upload or Add URL to populate your landing page gallery.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {items.map((img) => (
-              <div key={img.id} className="relative group aspect-square rounded-xl overflow-hidden border border-white/10 bg-charcoal">
-                <img src={img.url} alt={img.alt} className="w-full h-full object-cover" />
-                <button
-                  onClick={() => remove(img.id)}
-                  className="absolute top-2 right-2 w-8 h-8 rounded-lg bg-red-600/90 text-white flex items-center justify-center"
-                  aria-label="Delete photo"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 px-2 py-1.5 text-[11px] text-cream/85 truncate">
-                  {img.folder} · {img.alt || "Photo"}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </AppShell>
+          </li>
+        ))}
+      </ul>
+      {editing && (
+        <Sheet title="Photo" onClose={() => setEditing(null)}>
+          <img src={photoUrl(editing.url)} alt="" className="mb-5 max-h-64 w-full bg-mist object-contain" />
+          <Editor
+            initial={editing as unknown as Values}
+            fields={[
+              { name: "alt", label: "What the photo shows", kind: "text", max: 200, hint: "Read aloud to blind visitors and used by Google." },
+              { name: "caption", label: "Caption", kind: "text", max: 300 },
+              { name: "folder", label: "Folder", kind: "select", options: FOLDERS },
+              { name: "order", label: "Position", kind: "number", hint: "Lower numbers come first." },
+            ]}
+            onSave={async (body) => {
+              await api(`/admin/media/${editing.id}`, { method: "PATCH", body });
+              toast.success("Saved");
+              setEditing(null);
+              list.reload();
+            }}
+          />
+          <button
+            type="button"
+            className="btn mt-4 text-vest hover:bg-reed"
+            onClick={async () => {
+              const text = "It will also disappear from any page that uses it.";
+              if ((await confirm({ title: "Delete this photo?", text, action: "Delete", danger: true })) === null) return;
+              try {
+                await api(`/admin/media/${editing.id}`, { method: "DELETE" });
+                setEditing(null);
+                list.reload();
+              } catch (e) {
+                toast.error(message(e));
+              }
+            }}
+          >
+            Delete photo
+          </button>
+        </Sheet>
+      )}
+    </>
   );
 }
