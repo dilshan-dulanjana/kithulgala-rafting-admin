@@ -129,17 +129,22 @@ export function BookingSheet({ booking: b, onChange, onClose }: { booking: Booki
               {people(b.guests)}, {b.guests.audience === "LOCAL" ? "Sri Lankan" : "visitor"} price
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <a href={`tel:${b.contact.phone}`} className="btn btn-line">
-              <Phone size={18} aria-hidden="true" /> Call
-            </a>
-            <a href={whatsapp(b.contact.phone, greeting(b))} target="_blank" rel="noreferrer" className="btn btn-line">
-              <MessageCircle size={18} aria-hidden="true" /> WhatsApp
-            </a>
-          </div>
-          <p className="text-sm break-words text-moss">
-            {b.contact.phone}, {b.contact.email}
-          </p>
+          {/* Empty once the customer has been deleted. */}
+          {b.contact.phone && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <a href={`tel:${b.contact.phone}`} className="btn btn-line">
+                  <Phone size={18} aria-hidden="true" /> Call
+                </a>
+                <a href={whatsapp(b.contact.phone, greeting(b))} target="_blank" rel="noreferrer" className="btn btn-line">
+                  <MessageCircle size={18} aria-hidden="true" /> WhatsApp
+                </a>
+              </div>
+              <p className="text-sm break-words text-moss">
+                {b.contact.phone}, {b.contact.email}
+              </p>
+            </>
+          )}
           {b.notes && <Notice kind="info">{b.notes}</Notice>}
           <dl className="space-y-1 border-y border-reed py-3">
             {lines.map((l) => (
