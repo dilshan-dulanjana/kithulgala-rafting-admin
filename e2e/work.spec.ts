@@ -29,6 +29,30 @@ test("a booking is confirmed and paid", async ({ page, request }) => {
   await sheet.getByRole("button", { name: "Record payment" }).click();
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(sheet.getByText("Paid", { exact: true })).toBeVisible();
+
+  // The customer asks to be deleted: refused until the trip is over, then the booking stays without a name.
+  const { reference } = await booked.json();
+  const remove = async () => {
+    await open(page, "/customers", "Customers");
+    await page.getByLabel("Search customers").fill(name);
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await page.getByRole("button", { name: "Delete customer" }).click();
+  };
+  await remove();
+  await expect(page.getByText(`Finish or cancel booking ${reference} first`)).toBeVisible();
+  await open(page, "/bookings", "Bookings");
+  await page.getByLabel("Search bookings").fill(reference);
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await sheet.getByRole("button", { name: "Trip finished" }).click();
+  await expect(sheet.getByText("Completed", { exact: true })).toBeVisible();
+  await remove();
+  await expect(page.getByText("Nobody matches.")).toBeVisible();
+  await open(page, "/bookings", "Bookings");
+  await page.getByLabel("Search bookings").fill(reference);
+  await page.getByRole("button", { name: /Deleted customer/ }).click();
+  const kept = page.getByRole("dialog", { name: "Deleted customer" });
+  await expect(kept.getByText("Paid", { exact: true })).toBeVisible();
+  await expect(kept.getByRole("link", { name: "Call" })).toHaveCount(0);
 });
 
 test("an edit appears on the public site at once", async ({ page, request }) => {
